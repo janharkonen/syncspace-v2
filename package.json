@@ -1,0 +1,35 @@
+{
+  "name": "syncspace",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "dev:web": "turbo run dev -F web --",
+    "dev:superadmin": "turbo run dev -F superadmin --",
+    "dev:server": "turbo run dev -F @syncspace/backend --",
+    "dev:setup": "turbo run dev:setup -F @syncspace/backend --",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/superadmin/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/superadmin/",
+    "prepare": "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git config core.hooksPath .githooks; fi",
+    "check": "oxlint && oxfmt --write"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@syncspace/config": "workspace:*",
+    "@types/node": "catalog:",
+    "oxfmt": "^0.78.0",
+    "oxlint": "^1.93.0",
+    "turbo": "^2.11.11",
+    "typescript": "catalog:",
+    "varlock": "catalog:"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

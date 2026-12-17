@@ -1,0 +1,24 @@
+{
+  "name": "@syncspace/backend",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "scripts": {
+    "dev": "convex dev",
+    "dev:setup": "convex dev --configure --until-success"
+  },
+  "dependencies": {
+    "@kilpi/core": "^1.1.3",
+    "convex": "^1.51.1",
+    "effect": "^4.1.4",
+    "postgres": "^3.4.9",
+    "svix": "^2.10.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@syncspace/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

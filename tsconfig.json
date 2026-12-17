@@ -1,0 +1,9 @@
+{
+  "extends": "@syncspace/config/tsconfig.base.json",
+  "files": [],
+  "references": [
+    { "path": "./apps/web" },
+    { "path": "./packages/ui" },
+    { "path": "./packages/backend/convex" }
+  ]
+}

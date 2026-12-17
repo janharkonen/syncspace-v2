@@ -1,0 +1,28 @@
+// Better-T-Stack project metadata
+//
+// Keep this file to use the `add` command.
+// Add addons: pnpm dlx create-better-t-stack@latest add
+//
+// Docs: https://better-t-stack.dev/docs
+// Stack Builder: https://better-t-stack.dev/new
+
+{
+  "$schema": "https://r2.better-t-stack.dev/schema.json",
+  "version": "3.49.2",
+  "createdAt": "2026-11-20T20:47:54.510Z",
+  "reproducibleCommand": "pnpm create better-t-stack@latest syncspace --frontend tanstack-router --backend convex --runtime none --database none --orm none --api none --auth clerk --payments none --addons turborepo oxlint --examples none --db-setup none --web-deploy none --server-deploy none --no-git --package-manager pnpm --install",
+  "database": "none",
+  "orm": "none",
+  "backend": "convex",
+  "runtime": "none",
+  "frontend": ["tanstack-router"],
+  "addons": ["turborepo", "oxlint"],
+  "examples": [],
+  "auth": "clerk",
+  "payments": "none",
+  "packageManager": "pnpm",
+  "dbSetup": "none",
+  "api": "none",
+  "webDeploy": "none",
+  "serverDeploy": "none",
+}

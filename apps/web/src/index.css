@@ -1,0 +1,3 @@
+/* Puts Clerk's styles below Tailwind utilities so className overrides win. */
+@layer theme, base, clerk, components, utilities;
+@import "@syncspace/ui/globals.css";
