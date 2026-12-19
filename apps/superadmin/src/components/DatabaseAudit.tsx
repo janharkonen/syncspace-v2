@@ -12,6 +12,9 @@ type OneDataRowResult = FunctionReturnType<typeof api.databaseAudit.oneDataRowPe
 type OneMetadataRowResult = FunctionReturnType<typeof api.databaseAudit.oneMetadataRowPerData>;
 type TypeMatchResult = FunctionReturnType<typeof api.databaseAudit.documentTypeMatchesTenant>;
 type UniqueSlugResult = FunctionReturnType<typeof api.databaseAudit.uniqueTenantSlugs>;
+type LinkReferencesResult = FunctionReturnType<
+  typeof api.databaseAudit.linksUsersTenantsReferencesExist
+>;
 
 /** Failing rows shown before the "Show all" button. */
 const ISSUE_PREVIEW_LIMIT = 25;
@@ -26,6 +29,7 @@ export function DatabaseAudit() {
   const oneMetadataRow = useQuery(api.databaseAudit.oneMetadataRowPerData);
   const typeMatch = useQuery(api.databaseAudit.documentTypeMatchesTenant);
   const uniqueSlugs = useQuery(api.databaseAudit.uniqueTenantSlugs);
+  const linkReferences = useQuery(api.databaseAudit.linksUsersTenantsReferencesExist);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -39,7 +43,7 @@ export function DatabaseAudit() {
         <LiveIndicator />
       </div>
 
-      <Summary results={[oneDataRow, oneMetadataRow, typeMatch, uniqueSlugs]} />
+      <Summary results={[oneDataRow, oneMetadataRow, typeMatch, uniqueSlugs, linkReferences]} />
 
       <AuditCheck
         title="One documentData row per document"
@@ -68,6 +72,13 @@ export function DatabaseAudit() {
         result={uniqueSlugs}
         unit="tenants"
         renderIssues={(result) => <DuplicateSlugTable issues={result.issues} />}
+      />
+      <AuditCheck
+        title="User–tenant links point to existing rows"
+        rule="Every linksUsersTenants row's userId points to a users row that exists, and its tenantId points to a tenants row that exists."
+        result={linkReferences}
+        unit="links"
+        renderIssues={(result) => <DanglingLinkTable issues={result.issues} />}
       />
     </div>
   );
@@ -117,7 +128,12 @@ function Summary({ results }: { results: ({ pass: "true" | "false" } | undefined
   );
 }
 
-type AnyResult = OneDataRowResult | OneMetadataRowResult | TypeMatchResult | UniqueSlugResult;
+type AnyResult =
+  | OneDataRowResult
+  | OneMetadataRowResult
+  | TypeMatchResult
+  | UniqueSlugResult
+  | LinkReferencesResult;
 
 function AuditCheck<R extends AnyResult>({
   title,
@@ -442,6 +458,55 @@ function DuplicateSlugTable({ issues }: { issues: SlugIssue[] }) {
             <span className="min-w-8 rounded-md bg-destructive/15 px-2 py-0.5 text-center font-mono font-semibold text-destructive tabular-nums">
               {issue.tenants.length}
             </span>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+type LinkIssue = Extract<LinkReferencesResult, { pass: "false" }>["issues"][number];
+
+function ReferenceCell({
+  name,
+  id,
+  missing,
+}: {
+  name: string | null;
+  id: string;
+  missing: string;
+}) {
+  return (
+    <div className="min-w-0">
+      {name === null ? (
+        <p className="font-medium text-destructive">{missing}</p>
+      ) : (
+        <p className="truncate font-medium">{name || "(no name)"}</p>
+      )}
+      <p className="font-mono text-xs text-muted-foreground select-all">{id}</p>
+    </div>
+  );
+}
+
+function DanglingLinkTable({ issues }: { issues: LinkIssue[] }) {
+  return (
+    <IssueTable
+      issues={issues}
+      columns={[
+        {
+          header: "linksUsersTenants row",
+          cell: (issue) => <span className="font-mono text-xs select-all">{issue.linkId}</span>,
+        },
+        {
+          header: "User",
+          cell: (issue) => (
+            <ReferenceCell name={issue.userName} id={issue.userId} missing="User missing" />
+          ),
+        },
+        {
+          header: "Tenant",
+          cell: (issue) => (
+            <ReferenceCell name={issue.tenantName} id={issue.tenantId} missing="Tenant missing" />
           ),
         },
       ]}

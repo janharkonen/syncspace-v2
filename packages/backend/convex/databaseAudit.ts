@@ -285,3 +285,71 @@ export const uniqueTenantSlugs = query({
     };
   },
 });
+
+/**
+ * Each linksUsersTenants row's userId and tenantId must point to rows that
+ * exist. Issues carry the name of whichever side does exist (null when it's
+ * the dangling one).
+ */
+export const linksUsersTenantsReferencesExist = query({
+  args: {},
+  returns: v.union(
+    v.object({ pass: v.literal("true"), checked: v.number() }),
+    v.object({
+      pass: v.literal("false"),
+      checked: v.number(),
+      explanation: v.string(),
+      issues: v.array(
+        v.object({
+          linkId: v.id("linksUsersTenants"),
+          userId: v.id("users"),
+          /** null when the user row doesn't exist. */
+          userName: v.union(v.string(), v.null()),
+          tenantId: v.id("tenants"),
+          /** null when the tenant row doesn't exist. */
+          tenantName: v.union(v.string(), v.null()),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx) => {
+    await KilpiSuperadmin.superadmin.doAnythingAsSuperadmin().authorize({ ctx }).assert();
+    const [links, users, tenants] = await Promise.all([
+      ctx.db.query("linksUsersTenants").collect(),
+      ctx.db.query("users").collect(),
+      ctx.db.query("tenants").collect(),
+    ]);
+    const userNames = new Map(users.map((user) => [user._id, user.name]));
+    const tenantNames = new Map(tenants.map((tenant) => [tenant._id, tenant.name]));
+
+    const issues = links
+      .map((link) => ({
+        linkId: link._id,
+        userId: link.userId,
+        userName: userNames.get(link.userId) ?? null,
+        tenantId: link.tenantId,
+        tenantName: tenantNames.get(link.tenantId) ?? null,
+      }))
+      .filter((issue) => issue.userName === null || issue.tenantName === null);
+
+    if (issues.length === 0) {
+      return { pass: "true" as const, checked: links.length };
+    }
+    const lines = issues.map((issue) => {
+      const missing = [
+        issue.userName === null && `user ${issue.userId} not found`,
+        issue.tenantName === null && `tenant ${issue.tenantId} not found`,
+      ].filter(Boolean);
+      return `linksUsersTenants ${issue.linkId}: ${missing.join(", ")}.`;
+    });
+    return {
+      pass: "false" as const,
+      checked: links.length,
+      explanation:
+        `${issues.length}/${links.length} linksUsersTenants rows point to a user or tenant ` +
+        `that doesn't exist:\n` +
+        lines.join("\n"),
+      issues,
+    };
+  },
+});
