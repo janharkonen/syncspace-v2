@@ -2,7 +2,7 @@
 
 ## How to make changes (required workflow)
 
-Whenever I make changes to the project, before making changes, make sure you have pulled the latest version of the master branch. Make the changes directly on the main branch and create one or more commits as sensible units. Do not push directly to GitHub unless told to do so.
+Whenever I make changes to the project, before making changes, make sure you have pulled the latest version of the main branch. Make the changes directly on the main branch and create one or more commits as sensible units. Do not push directly to GitHub unless told to do so.
 
 # Structure of the project
 
@@ -13,7 +13,7 @@ Whenever I make changes to the project, before making changes, make sure you hav
 
 - The frontend is a React SPA and is deployed in Railway.
 - The database is Convex and is deployed in Convex cloud.
-- CI/CD is in Github Actions
+- CI/CD is in Github Actions.
 - Any AI / LLM operations in the backend should be done Convex AI gateway.
 - Authentication is done through Clerk.
 - Any basic UI primitives are shared between both the app. We use ShadCN components and are saved in packages/ui/src/components
