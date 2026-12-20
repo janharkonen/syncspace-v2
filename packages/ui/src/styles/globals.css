@@ -185,7 +185,9 @@
     @apply font-sans bg-background text-foreground antialiased;
   }
   html {
-    @apply font-sans scroll-smooth;
+    /* Disables iOS Safari's double-tap-to-dblclick recognizer on the React root (WebKit #216681),
+       which otherwise misattributes rapid taps on nearby controls to the first element tapped. */
+    @apply font-sans scroll-smooth touch-manipulation;
   }
 }
 
