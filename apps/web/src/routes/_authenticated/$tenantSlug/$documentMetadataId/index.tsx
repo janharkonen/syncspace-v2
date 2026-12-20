@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/$tenantSlug/$documentMetad
   component: RouteComponent,
 });
 
-const SAVE_DEBOUNCE_MS = 1000;
+const SAVE_DEBOUNCE_MS = 450;
 
 // Row fields edited locally but not saved yet. The route remounts per document,
 // so the delta always belongs to the row of the loaded document's type.
