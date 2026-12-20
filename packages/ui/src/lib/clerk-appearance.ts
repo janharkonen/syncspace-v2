@@ -38,7 +38,8 @@ export const clerkAppearance = {
     dividerLine: "bg-border",
     dividerText: "text-muted-foreground",
     formFieldLabel: "text-sm font-medium",
-    formFieldInput: "h-10 rounded-lg bg-card px-3 backdrop-blur-sm dark:bg-background/60",
+    formFieldInput:
+      "h-10 rounded-lg bg-card px-3 text-base backdrop-blur-sm md:text-sm dark:bg-background/60",
     formButtonPrimary:
       "h-10 rounded-lg font-semibold shadow-elevated transition-all hover:bg-primary/90 hover:shadow-glow active:scale-[0.98]",
     footerActionLink: "font-medium text-primary hover:text-primary/80",

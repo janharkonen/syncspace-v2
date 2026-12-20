@@ -85,7 +85,7 @@ export function ListWithCheckboxesDocument({
                     placeholder="List item..."
                     aria-label={`Item ${index + 1}`}
                     className={cn(
-                      "h-9 flex-1 px-3 text-sm transition-[color,opacity,border-color] md:text-sm",
+                      "h-9 flex-1 px-3 text-base transition-[color,opacity,border-color] md:text-sm",
                       item.checked &&
                         "text-muted-foreground line-through decoration-muted-foreground/70 opacity-65 focus-visible:opacity-100",
                     )}
