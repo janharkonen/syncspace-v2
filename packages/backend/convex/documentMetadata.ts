@@ -69,7 +69,7 @@ export const get = query({
     }
     const documentMetadata = documentMetadataRaw as Omit<
       Doc<"documentMetadata">,
-      "_creationTime" | "offer_id_pg" | "tenantId" | "_id"
+      "_creationTime" | "tenantId" | "_id"
     >;
     const documentData = await ctx.db
       .query("documentData")
@@ -157,7 +157,7 @@ export const duplicate = mutation({
       name: `${source.name} (kopio)`,
       created_by: decision.subject._id,
     });
-    const { _id, _creationTime, offer_id_pg: _offerIdPg, ...data } = sourceData;
+    const { _id, _creationTime, ...data } = sourceData;
     await ctx.db.insert("documentData", { ...data, documentMetadataId: newDocumentMetadataId });
     return newDocumentMetadataId;
   },

@@ -35,7 +35,7 @@ export function documentTypeUnion<
   return v.union(...(members as T));
 }
 
-export const listWithCheckboxesDataRow = v.object({
+export const listWithCheckboxesDataRowOld = v.object({
   listItems: v.array(
     v.object({
       checked: v.boolean(),
@@ -44,4 +44,4 @@ export const listWithCheckboxesDataRow = v.object({
   ),
 });
 
-export type ListWithCheckboxesDataRow = Infer<typeof listWithCheckboxesDataRow>;
+export type ListWithCheckboxesDataRowOld = Infer<typeof listWithCheckboxesDataRowOld>;
