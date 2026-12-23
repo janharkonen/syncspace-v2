@@ -51,8 +51,8 @@ export default defineSchema({
       v.object({
         documentType: documentTypeLiteral("LIST_WITH_CHECKBOXES"),
         documentMetadataId: v.id("documentMetadata"),
-        row: listWithCheckboxesDataRow.optional(),
-        row2: listWithCheckboxesDataRowOld,
+        row: listWithCheckboxesDataRow,
+        row2: listWithCheckboxesDataRowOld.optional(),
       }),
     ]),
   ).index("by_documentMetadataId", ["documentMetadataId"]),
