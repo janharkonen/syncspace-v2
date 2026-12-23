@@ -43,17 +43,13 @@ export default defineSchema({
   documentMetadata: defineTable({
     tenantId: v.id("tenants"),
     name: v.string(),
-    offer_id_pg: v.optional(v.number()), // FROM PG
     created_by: v.optional(v.id("users")),
-  })
-    .index("by_offer_id_pg", ["offer_id_pg"])
-    .index("by_tenantId", ["tenantId"]),
+  }).index("by_tenantId", ["tenantId"]),
   documentData: defineTable(
     documentTypeUnion([
       v.object({
         documentType: documentTypeLiteral("LIST_WITH_CHECKBOXES"),
         documentMetadataId: v.id("documentMetadata"),
-        offer_id_pg: v.optional(v.number()), // FROM PG
         row: listWithCheckboxesDataRowOld,
         row2: listWithCheckboxesDataRowOld.optional(),
       }),
