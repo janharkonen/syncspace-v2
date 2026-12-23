@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
   documentTypes,
+  listWithCheckboxesDataRow,
   listWithCheckboxesDataRowOld,
   documentTypeLiteral,
   documentTypeUnion,
@@ -50,7 +51,7 @@ export default defineSchema({
       v.object({
         documentType: documentTypeLiteral("LIST_WITH_CHECKBOXES"),
         documentMetadataId: v.id("documentMetadata"),
-        row: listWithCheckboxesDataRowOld.optional(),
+        row: listWithCheckboxesDataRow.optional(),
         row2: listWithCheckboxesDataRowOld,
       }),
     ]),
