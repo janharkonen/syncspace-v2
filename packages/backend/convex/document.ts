@@ -3,6 +3,7 @@ import { query, mutation, type MutationCtx } from "./_generated/server";
 import { Kilpi } from "../kilpi/kilpi";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
+import { applyRowPatch, listWithCheckboxesRowPatch } from "./constants";
 
 export const get = query({
   args: {
@@ -24,17 +25,19 @@ export const get = query({
     if (!document) {
       return "DOCUMENT_NOT_FOUND";
     }
-    // Strip system fields so the result matches the `update` args
+    // Strip system fields so the result matches the `returns` validator
     const { _id, _creationTime, ...documentData } = document;
     return documentData;
   },
 });
 
 export const update = mutation({
-  args: { document: schema.tables.documentData.validator },
+  args: {
+    documentMetadataId: v.id("documentMetadata"),
+    rowPatch: listWithCheckboxesRowPatch,
+  },
   handler: async (ctx, args) => {
-    const document = args.document;
-    const documentMetadataId = document.documentMetadataId;
+    const { documentMetadataId, rowPatch } = args;
     // prettier-ignore
     const decision = await Kilpi.document.access({ documentMetadataId }).authorize({ ctx });
     if (!decision.granted) {
@@ -47,7 +50,9 @@ export const update = mutation({
     if (!documentRaw) {
       throw new Error("documents.ts: Document not found");
     }
-    await ctx.db.patch(documentRaw._id, document);
+    // Merge into the current row here, inside the transaction: `patch` replaces `row` as a
+    // whole, so a row merged by the client would overwrite concurrent edits of other clients
+    await ctx.db.patch(documentRaw._id, { row: applyRowPatch(documentRaw.row, rowPatch) });
   },
 });
 
