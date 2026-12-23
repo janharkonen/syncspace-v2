@@ -80,7 +80,7 @@ export const get = query({
     if (!documentData) {
       throw new Error("documents.ts: Document data not found");
     }
-    const totalNumberOfItems = documentData.row.listItems.length;
+    const totalNumberOfItems = documentData.row2.listItems.length;
     return { ...documentMetadata, totalNumberOfItems };
   },
 });
