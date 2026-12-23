@@ -9,7 +9,6 @@
  */
 
 import type * as constants from "../constants.js";
-import type * as dataMigration from "../dataMigration.js";
 import type * as databaseAudit from "../databaseAudit.js";
 import type * as document from "../document.js";
 import type * as documentMetadata from "../documentMetadata.js";
@@ -26,7 +25,6 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   constants: typeof constants;
-  dataMigration: typeof dataMigration;
   databaseAudit: typeof databaseAudit;
   document: typeof document;
   documentMetadata: typeof documentMetadata;
