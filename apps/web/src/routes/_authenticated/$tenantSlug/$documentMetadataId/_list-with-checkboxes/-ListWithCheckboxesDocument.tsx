@@ -15,23 +15,31 @@ export function ListWithCheckboxesDocument({
   documentData: DocumentDataOf<"LIST_WITH_CHECKBOXES">;
   patchRow: (patch: RowPatch<ListWithCheckboxesRow>) => void;
 }) {
-  const items = documentData.row.listItems;
-  const completedCount = items.filter((item) => item.checked).length;
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const pendingFocusIndexRef = useRef<number | null>(null);
+  // The row is an unordered record of items by id: `order` decides the position of each item
+  const items = Object.entries(documentData.row).sort(([, a], [, b]) => a.order - b.order);
+  const completedCount = items.filter(([, item]) => item.checked).length;
+  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const pendingFocusIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const focusIndex = pendingFocusIndexRef.current;
-    if (focusIndex === null) return;
-    pendingFocusIndexRef.current = null;
-    inputRefs.current[focusIndex]?.focus();
+    const focusId = pendingFocusIdRef.current;
+    if (focusId === null) return;
+    pendingFocusIdRef.current = null;
+    inputRefs.current[focusId]?.focus();
   }, [items.length]);
 
   const addItemAt = (index: number) => {
-    const nextItems = [...items];
-    nextItems.splice(index, 0, { checked: false, text: "" });
-    pendingFocusIndexRef.current = index;
-    patchRow({ listItems: nextItems });
+    const newId = crypto.randomUUID();
+    const patch: RowPatch<ListWithCheckboxesRow> = {
+      [newId]: { checked: false, text: "", order: index },
+    };
+    // Make room for the new item, patching only the items whose order changes
+    items.forEach(([id, item], i) => {
+      const order = i < index ? i : i + 1;
+      if (item.order !== order) patch[id] = { ...item, order };
+    });
+    pendingFocusIdRef.current = newId;
+    patchRow(patch);
   };
 
   return (
@@ -60,8 +68,8 @@ export function ListWithCheckboxesDocument({
             </div>
 
             <div className="flex flex-col gap-2">
-              {items.map((item, index) => (
-                <div key={index} className="group flex items-center gap-3">
+              {items.map(([id, item], index) => (
+                <div key={id} className="group flex items-center gap-3">
                   <Checkbox
                     checked={item.checked}
                     aria-label={
@@ -70,15 +78,11 @@ export function ListWithCheckboxesDocument({
                         : `Toggle item ${index + 1}`
                     }
                     className="size-9 cursor-pointer rounded-lg bg-input-background after:inset-0 data-checked:bg-red-100 data-checked:text-red-950 dark:bg-input-background dark:data-checked:bg-red-300 [&_svg]:size-6 [&_svg]:stroke-3"
-                    onCheckedChange={(checked) =>
-                      patchRow({
-                        listItems: items.map((row, i) => (i === index ? { ...row, checked } : row)),
-                      })
-                    }
+                    onCheckedChange={(checked) => patchRow({ [id]: { ...item, checked } })}
                   />
                   <Input
                     ref={(node) => {
-                      inputRefs.current[index] = node;
+                      inputRefs.current[id] = node;
                     }}
                     type="text"
                     value={item.text}
@@ -89,13 +93,7 @@ export function ListWithCheckboxesDocument({
                       item.checked &&
                         "text-muted-foreground line-through decoration-muted-foreground/70 opacity-65 focus-visible:opacity-100",
                     )}
-                    onChange={(event) =>
-                      patchRow({
-                        listItems: items.map((row, i) =>
-                          i === index ? { ...row, text: event.target.value } : row,
-                        ),
-                      })
-                    }
+                    onChange={(event) => patchRow({ [id]: { ...item, text: event.target.value } })}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
                         event.preventDefault();
@@ -109,7 +107,7 @@ export function ListWithCheckboxesDocument({
                     size="icon"
                     aria-label={`Delete item ${index + 1}`}
                     className="size-9 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive dark:hover:bg-destructive/15"
-                    onClick={() => patchRow({ listItems: items.filter((_, i) => i !== index) })}
+                    onClick={() => patchRow({ [id]: undefined })}
                   >
                     <Trash2 aria-hidden className="size-4" />
                   </Button>
