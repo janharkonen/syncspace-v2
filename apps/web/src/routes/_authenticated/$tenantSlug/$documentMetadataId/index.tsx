@@ -4,6 +4,11 @@ import { Loader } from "lucide-react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import {
+  applyRowPatch,
+  type ListWithCheckboxesDataRow,
+  type ListWithCheckboxesRowPatch,
+} from "@convex/constants";
 import { useState, useEffect } from "react";
 import { Header } from "./-Header";
 import {
@@ -15,7 +20,6 @@ import {
 } from "./-pdf-preview/PdfPreview";
 import { getPdfDocuments } from "./-pdf-preview/templates";
 import { ListWithCheckboxesDocument } from "./_list-with-checkboxes/-ListWithCheckboxesDocument";
-import type { DocumentData, RowPatch } from "./-types";
 
 export const Route = createFileRoute("/_authenticated/$tenantSlug/$documentMetadataId/")({
   params: {
@@ -32,33 +36,46 @@ export const Route = createFileRoute("/_authenticated/$tenantSlug/$documentMetad
 
 const SAVE_DEBOUNCE_MS = 450;
 
-// Row fields edited locally but not saved yet. The route remounts per document,
-// so the delta always belongs to the row of the loaded document's type.
-type DocumentDataDelta = RowPatch<DocumentData["row"]>;
-
-function applyDelta<D extends DocumentData>(documentData: D, delta: RowPatch<D["row"]>): D {
-  const row: Partial<D["row"]> = { ...documentData.row, ...delta };
-  for (const fieldName of Object.keys(delta) as (keyof D["row"])[]) {
-    if (delta[fieldName] === undefined) delete row[fieldName];
+// Adds newer edits to the delta, field by field
+function mergeDelta(delta: ListWithCheckboxesRowPatch, patch: ListWithCheckboxesRowPatch) {
+  const next = { ...delta };
+  for (const [id, itemPatch] of Object.entries(patch)) {
+    next[id] = itemPatch === null ? null : { ...next[id], ...itemPatch };
   }
-  return { ...documentData, row };
+  return next;
 }
 
 // Drops the fields whose saved value is still the latest edit
-function withoutSavedFields<R>(delta: RowPatch<R>, savedDelta: RowPatch<R>): RowPatch<R> {
+function withoutSavedFields(
+  delta: ListWithCheckboxesRowPatch,
+  savedDelta: ListWithCheckboxesRowPatch,
+) {
   const next = { ...delta };
-  for (const fieldName of Object.keys(savedDelta) as (keyof R)[]) {
-    if (Object.is(next[fieldName], savedDelta[fieldName])) delete next[fieldName];
+  for (const [id, savedItem] of Object.entries(savedDelta)) {
+    const item = next[id];
+    if (!item || !savedItem) {
+      if (item === savedItem) delete next[id];
+      continue;
+    }
+    const unsavedItem = { ...item };
+    for (const fieldName of Object.keys(savedItem) as (keyof typeof savedItem)[]) {
+      if (Object.is(item[fieldName], savedItem[fieldName])) delete unsavedItem[fieldName];
+    }
+    if (Object.keys(unsavedItem).length === 0) delete next[id];
+    else next[id] = unsavedItem;
   }
   return next;
 }
 
 // Whether any field of the delta differs from the saved row. A field edited back to its
 // saved value (e.g. a toggle switched on and off again) is not an unsaved change.
-function hasUnsavedFields<R>(delta: RowPatch<R>, row: R): boolean {
-  return (Object.keys(delta) as (keyof R)[]).some(
-    (fieldName) => !Object.is(delta[fieldName], row[fieldName]),
-  );
+function hasUnsavedFields(delta: ListWithCheckboxesRowPatch, row: ListWithCheckboxesDataRow) {
+  return Object.entries(delta).some(([id, item]) => {
+    if (item === null) return id in row;
+    return (Object.keys(item) as (keyof typeof item)[]).some(
+      (fieldName) => !Object.is(item[fieldName], row[id]?.[fieldName]),
+    );
+  });
 }
 
 function RouteComponent() {
@@ -75,30 +92,30 @@ function RouteComponent() {
   const documentNotFound = documentExists === false || documentDataResult === "DOCUMENT_NOT_FOUND";
   const documentDataServer = documentNotFound ? undefined : documentDataResult;
   const updateDocumentData = useMutation(api.document.update);
-  const [documentDataDelta, setDocumentDataDelta] = useState<DocumentDataDelta>({});
+  // Fields edited locally but not saved yet
+  const [documentDataDelta, setDocumentDataDelta] = useState<ListWithCheckboxesRowPatch>({});
   const [previewOpen, setPreviewOpen] = usePdfPreviewOpen();
   const hasLocalChanges =
-    documentDataServer !== undefined &&
-    hasUnsavedFields<DocumentData["row"]>(documentDataDelta, documentDataServer.row);
+    documentDataServer !== undefined && hasUnsavedFields(documentDataDelta, documentDataServer.row);
 
-  const patchDocumentData = (patch: DocumentDataDelta) => {
-    setDocumentDataDelta((delta) => ({ ...delta, ...patch }));
+  const patchDocumentData = (patch: ListWithCheckboxesRowPatch) => {
+    setDocumentDataDelta((delta) => mergeDelta(delta, patch));
   };
 
   useEffect(() => {
     // Still save when the delta only holds fields matching the server: the save clears them
-    if (!documentDataServer || Object.keys(documentDataDelta).length === 0) return;
+    if (Object.keys(documentDataDelta).length === 0) return;
     // Debounce saves so we only write once the user pauses editing
     const timeout = setTimeout(() => {
       const savedDelta = documentDataDelta;
-      void updateDocumentData({ document: applyDelta(documentDataServer, savedDelta) }).then(() => {
+      void updateDocumentData({ documentMetadataId, rowPatch: savedDelta }).then(() => {
         // The server data now includes the saved fields, so drop them from the delta
         // unless they were edited again while the save was in flight
-        setDocumentDataDelta((delta) => withoutSavedFields<DocumentData["row"]>(delta, savedDelta));
+        setDocumentDataDelta((delta) => withoutSavedFields(delta, savedDelta));
       });
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
-  }, [documentDataDelta, documentDataServer, updateDocumentData]);
+  }, [documentDataDelta, documentMetadataId, updateDocumentData]);
 
   // Unknown documents go one level up, to the tenant's document list
   if (documentNotFound) {
@@ -109,7 +126,10 @@ function RouteComponent() {
     return <Loader />;
   }
 
-  const documentData = applyDelta(documentDataServer, documentDataDelta);
+  const documentData = {
+    ...documentDataServer,
+    row: applyRowPatch(documentDataServer.row, documentDataDelta),
+  };
   // Built from the local edits, so the preview follows every keystroke without waiting for saves
   const pdfDocuments = getPdfDocuments(documentData);
 

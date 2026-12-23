@@ -11,12 +11,6 @@ export type DocumentData = Exclude<
 /** The document data of a single document type, e.g. `DocumentDataOf<"LIST_WITH_CHECKBOXES">`. */
 export type DocumentDataOf<T extends DocumentType> = Extract<DocumentData, { documentType: T }>;
 
-/** The row of a single document type, e.g. `RowOf<"LIST_WITH_CHECKBOXES">`. */
-export type RowOf<T extends DocumentType> = DocumentDataOf<T>["row"];
-
-/** Row fields edited locally. A field set to `undefined` is removed from the row. */
-export type RowPatch<R> = Partial<R>;
-
 /** Fields of row `R` that hold a plain string. */
 export type StringFieldName<R> = {
   [K in keyof R]-?: R[K] extends string | undefined ? K : never;

@@ -35,13 +35,41 @@ export function documentTypeUnion<
   return v.union(...(members as T));
 }
 
-export const listWithCheckboxesDataRow = v.record(
-  v.string(),
-  v.object({
-    checked: v.boolean(),
-    text: v.string(),
-    order: v.number(),
-  }),
-);
+const listWithCheckboxesItem = v.object({
+  checked: v.boolean(),
+  text: v.string(),
+  order: v.number(),
+});
+
+export const listWithCheckboxesDataRow = v.record(v.string(), listWithCheckboxesItem);
 
 export type ListWithCheckboxesDataRow = Infer<typeof listWithCheckboxesDataRow>;
+
+// Only the edited fields of the edited items, keyed by item id. `null` deletes the item
+// (Convex strips `undefined` from arguments, so it can't mark a deletion).
+export const listWithCheckboxesRowPatch = v.record(
+  v.string(),
+  v.union(listWithCheckboxesItem.partial(), v.null()),
+);
+
+export type ListWithCheckboxesRowPatch = Infer<typeof listWithCheckboxesRowPatch>;
+
+// Used by the `update` mutation and by the client for its unsaved edits, so both agree on
+// the result.
+export function applyRowPatch(
+  row: ListWithCheckboxesDataRow,
+  rowPatch: ListWithCheckboxesRowPatch,
+): ListWithCheckboxesDataRow {
+  const next = { ...row };
+  for (const [id, itemPatch] of Object.entries(rowPatch)) {
+    if (itemPatch === null) {
+      delete next[id];
+      continue;
+    }
+    const { checked, text, order } = { ...next[id], ...itemPatch };
+    // A partial patch to a missing item means someone else deleted the item: it stays deleted
+    if (checked === undefined || text === undefined || order === undefined) continue;
+    next[id] = { checked, text, order };
+  }
+  return next;
+}

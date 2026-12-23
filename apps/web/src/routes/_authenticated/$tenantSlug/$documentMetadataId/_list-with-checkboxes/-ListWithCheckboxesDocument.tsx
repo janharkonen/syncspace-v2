@@ -4,19 +4,21 @@ import { Input } from "@syncspace/ui/components/input";
 import { cn } from "@syncspace/ui/lib/utils";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { DocumentDataOf, RowOf, RowPatch } from "../-types";
-
-type ListWithCheckboxesRow = RowOf<"LIST_WITH_CHECKBOXES">;
+import type { ListWithCheckboxesRowPatch } from "@convex/constants";
+import type { DocumentDataOf } from "../-types";
 
 export function ListWithCheckboxesDocument({
   documentData,
   patchRow,
 }: {
   documentData: DocumentDataOf<"LIST_WITH_CHECKBOXES">;
-  patchRow: (patch: RowPatch<ListWithCheckboxesRow>) => void;
+  patchRow: (patch: ListWithCheckboxesRowPatch) => void;
 }) {
-  // The row is an unordered record of items by id: `order` decides the position of each item
-  const items = Object.entries(documentData.row).sort(([, a], [, b]) => a.order - b.order);
+  // The row is an unordered record of items by id: `order` decides the position of each item.
+  // Items added by two clients at once can share an order, so fall back to the id.
+  const items = Object.entries(documentData.row).sort(
+    ([idA, a], [idB, b]) => a.order - b.order || idA.localeCompare(idB),
+  );
   const completedCount = items.filter(([, item]) => item.checked).length;
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const pendingFocusIdRef = useRef<string | null>(null);
@@ -30,13 +32,13 @@ export function ListWithCheckboxesDocument({
 
   const addItemAt = (index: number) => {
     const newId = crypto.randomUUID();
-    const patch: RowPatch<ListWithCheckboxesRow> = {
+    const patch: ListWithCheckboxesRowPatch = {
       [newId]: { checked: false, text: "", order: index },
     };
     // Make room for the new item, patching only the items whose order changes
     items.forEach(([id, item], i) => {
       const order = i < index ? i : i + 1;
-      if (item.order !== order) patch[id] = { ...item, order };
+      if (item.order !== order) patch[id] = { order };
     });
     pendingFocusIdRef.current = newId;
     patchRow(patch);
@@ -78,7 +80,7 @@ export function ListWithCheckboxesDocument({
                         : `Toggle item ${index + 1}`
                     }
                     className="size-9 cursor-pointer rounded-lg bg-input-background after:inset-0 data-checked:bg-red-100 data-checked:text-red-950 dark:bg-input-background dark:data-checked:bg-red-300 [&_svg]:size-6 [&_svg]:stroke-3"
-                    onCheckedChange={(checked) => patchRow({ [id]: { ...item, checked } })}
+                    onCheckedChange={(checked) => patchRow({ [id]: { checked } })}
                   />
                   <Input
                     ref={(node) => {
@@ -93,7 +95,7 @@ export function ListWithCheckboxesDocument({
                       item.checked &&
                         "text-muted-foreground line-through decoration-muted-foreground/70 opacity-65 focus-visible:opacity-100",
                     )}
-                    onChange={(event) => patchRow({ [id]: { ...item, text: event.target.value } })}
+                    onChange={(event) => patchRow({ [id]: { text: event.target.value } })}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
                         event.preventDefault();
@@ -107,7 +109,7 @@ export function ListWithCheckboxesDocument({
                     size="icon"
                     aria-label={`Delete item ${index + 1}`}
                     className="size-9 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive dark:hover:bg-destructive/15"
-                    onClick={() => patchRow({ [id]: undefined })}
+                    onClick={() => patchRow({ [id]: null })}
                   >
                     <Trash2 aria-hidden className="size-4" />
                   </Button>
