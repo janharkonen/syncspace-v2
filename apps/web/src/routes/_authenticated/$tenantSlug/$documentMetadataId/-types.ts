@@ -12,7 +12,7 @@ export type DocumentData = Exclude<
 export type DocumentDataOf<T extends DocumentType> = Extract<DocumentData, { documentType: T }>;
 
 /** The row of a single document type, e.g. `RowOf<"LIST_WITH_CHECKBOXES">`. */
-export type RowOf<T extends DocumentType> = DocumentDataOf<T>["row2"];
+export type RowOf<T extends DocumentType> = DocumentDataOf<T>["row"];
 
 /** Row fields edited locally. A field set to `undefined` is removed from the row. */
 export type RowPatch<R> = Partial<R>;

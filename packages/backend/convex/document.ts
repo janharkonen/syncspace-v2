@@ -63,6 +63,6 @@ export async function insertDefaultDocumentData(
   await ctx.db.insert("documentData", {
     documentMetadataId,
     documentType: tenant.documentType,
-    row2: { listItems: [] },
+    row: {},
   });
 }
