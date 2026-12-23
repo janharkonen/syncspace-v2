@@ -35,13 +35,13 @@ export function documentTypeUnion<
   return v.union(...(members as T));
 }
 
-export const listWithCheckboxesDataRow = v.object({
-  listItems: v.array(
-    v.object({
-      checked: v.boolean(),
-      text: v.string(),
-    }),
-  ),
-});
+export const listWithCheckboxesDataRow = v.record(
+  v.string(),
+  v.object({
+    checked: v.boolean(),
+    text: v.string(),
+    order: v.number(),
+  }),
+);
 
 export type ListWithCheckboxesDataRow = Infer<typeof listWithCheckboxesDataRow>;
