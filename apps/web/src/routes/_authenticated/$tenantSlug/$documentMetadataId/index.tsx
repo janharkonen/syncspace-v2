@@ -34,14 +34,14 @@ const SAVE_DEBOUNCE_MS = 450;
 
 // Row fields edited locally but not saved yet. The route remounts per document,
 // so the delta always belongs to the row of the loaded document's type.
-type DocumentDataDelta = RowPatch<DocumentData["row2"]>;
+type DocumentDataDelta = RowPatch<DocumentData["row"]>;
 
-function applyDelta<D extends DocumentData>(documentData: D, delta: RowPatch<D["row2"]>): D {
-  const row2: Partial<D["row2"]> = { ...documentData.row2, ...delta };
-  for (const fieldName of Object.keys(delta) as (keyof D["row2"])[]) {
-    if (delta[fieldName] === undefined) delete row2[fieldName];
+function applyDelta<D extends DocumentData>(documentData: D, delta: RowPatch<D["row"]>): D {
+  const row: Partial<D["row"]> = { ...documentData.row, ...delta };
+  for (const fieldName of Object.keys(delta) as (keyof D["row"])[]) {
+    if (delta[fieldName] === undefined) delete row[fieldName];
   }
-  return { ...documentData, row2 };
+  return { ...documentData, row };
 }
 
 // Drops the fields whose saved value is still the latest edit
@@ -79,7 +79,7 @@ function RouteComponent() {
   const [previewOpen, setPreviewOpen] = usePdfPreviewOpen();
   const hasLocalChanges =
     documentDataServer !== undefined &&
-    hasUnsavedFields<DocumentData["row2"]>(documentDataDelta, documentDataServer.row2);
+    hasUnsavedFields<DocumentData["row"]>(documentDataDelta, documentDataServer.row);
 
   const patchDocumentData = (patch: DocumentDataDelta) => {
     setDocumentDataDelta((delta) => ({ ...delta, ...patch }));
@@ -94,9 +94,7 @@ function RouteComponent() {
       void updateDocumentData({ document: applyDelta(documentDataServer, savedDelta) }).then(() => {
         // The server data now includes the saved fields, so drop them from the delta
         // unless they were edited again while the save was in flight
-        setDocumentDataDelta((delta) =>
-          withoutSavedFields<DocumentData["row2"]>(delta, savedDelta),
-        );
+        setDocumentDataDelta((delta) => withoutSavedFields<DocumentData["row"]>(delta, savedDelta));
       });
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
