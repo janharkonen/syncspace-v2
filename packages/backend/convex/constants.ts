@@ -45,3 +45,14 @@ export const listWithCheckboxesDataRowOld = v.object({
 });
 
 export type ListWithCheckboxesDataRowOld = Infer<typeof listWithCheckboxesDataRowOld>;
+
+export const listWithCheckboxesDataRow = v.record(
+  v.string(),
+  v.object({
+    checked: v.boolean(),
+    text: v.string(),
+    order: v.number(),
+  }),
+);
+
+export type ListWithCheckboxesDataRow = Infer<typeof listWithCheckboxesDataRow>;
