@@ -55,6 +55,7 @@ export default defineSchema({
         documentMetadataId: v.id("documentMetadata"),
         offer_id_pg: v.optional(v.number()), // FROM PG
         row: listWithCheckboxesDataRowOld,
+        row2: listWithCheckboxesDataRowOld.optional(),
       }),
     ]),
   ).index("by_documentMetadataId", ["documentMetadataId"]),
