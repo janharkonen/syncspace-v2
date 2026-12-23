@@ -15,7 +15,7 @@ export function ListWithCheckboxesDocument({
   documentData: DocumentDataOf<"LIST_WITH_CHECKBOXES">;
   patchRow: (patch: RowPatch<ListWithCheckboxesRow>) => void;
 }) {
-  const items = documentData.row.listItems;
+  const items = documentData.row2.listItems;
   const completedCount = items.filter((item) => item.checked).length;
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const pendingFocusIndexRef = useRef<number | null>(null);
