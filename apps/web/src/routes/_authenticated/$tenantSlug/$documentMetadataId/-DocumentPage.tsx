@@ -164,9 +164,15 @@ function DocumentContent({
   const doneCount = rows.filter((row) => row.checked !== false).length;
 
   function addItemAt(index: number) {
-    const previousOrder = rows[index - 1]?.order ?? 0;
+    const previousOrder = rows[index - 1]?.order;
     const nextOrder = rows[index]?.order;
-    const order = nextOrder === undefined ? previousOrder + 1 : (previousOrder + nextOrder) / 2;
+    // The first row's order can be zero or negative, so the top is one below it, not half of it
+    const order =
+      nextOrder === undefined
+        ? (previousOrder ?? 0) + 1
+        : previousOrder === undefined
+          ? nextOrder - 1
+          : (previousOrder + nextOrder) / 2;
     const key = `new-${Date.now()}-${Math.random()}`;
     setNewItems((items) => [...items, { key, order, itemId: null }]);
     addItem({ documentMetadataId, order }).then(
@@ -238,6 +244,13 @@ function DocumentContent({
                     style={{ width: `${(doneCount / rows.length) * 100}%` }}
                   />
                 </div>
+              </div>
+
+              <div className="mb-3">
+                <Button type="button" variant="outline" size="sm" onClick={() => addItemAt(0)}>
+                  <Plus aria-hidden />
+                  Add item
+                </Button>
               </div>
 
               <DndContext
