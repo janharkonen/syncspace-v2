@@ -230,7 +230,7 @@ export function UsersTenantsGraph({
               dimmed={selection !== null && !activeTenantIds.has(tenant._id)}
               highlighted={activeTenantIds.has(tenant._id)}
               title={tenant.name}
-              subtitle={`${tenant.slug} · ${tenant.documentType}`}
+              subtitle={tenant.slug}
               count={layout.linkCountByTenant.get(tenant._id) ?? 0}
               deleteLabel={`Delete tenant ${tenant.name}`}
               onDelete={() => setDeleteTarget({ kind: "tenant", tenant })}

@@ -2,7 +2,6 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { KilpiSuperadmin } from "../kilpi/kilpi_superadmin";
-import { documentTypes } from "./constants";
 
 /**
  * Every user, tenant and user–tenant link, for the superadmin dashboard's
@@ -31,7 +30,6 @@ export const usersTenantsGraph = query({
           _id: v.id("tenants"),
           name: v.string(),
           slug: v.string(),
-          documentType: documentTypes,
         }),
       ),
       links: v.array(
@@ -68,7 +66,6 @@ export const usersTenantsGraph = query({
         _id: tenant._id,
         name: tenant.name,
         slug: tenant.slug,
-        documentType: tenant.documentType,
       })),
       links: links.map((link) => ({
         _id: link._id,
@@ -220,7 +217,8 @@ export const deleteTenant = mutation({
   },
 });
 
-const DOCUMENT_DELETE_BATCH_SIZE = 50;
+// Small, since every item of a document is its own row
+const DOCUMENT_DELETE_BATCH_SIZE = 10;
 
 /** Deletes a batch of a deleted tenant's documents and reschedules itself until none are left. */
 export const deleteTenantDocumentsBatch = internalMutation({
@@ -232,12 +230,12 @@ export const deleteTenantDocumentsBatch = internalMutation({
       .withIndex("by_tenantId", (q) => q.eq("tenantId", args.tenantId))
       .take(DOCUMENT_DELETE_BATCH_SIZE);
     for (const document of documents) {
-      const dataRows = await ctx.db
+      const items = await ctx.db
         .query("documentData")
         .withIndex("by_documentMetadataId", (q) => q.eq("documentMetadataId", document._id))
         .collect();
-      for (const row of dataRows) {
-        await ctx.db.delete("documentData", row._id);
+      for (const item of items) {
+        await ctx.db.delete("documentData", item._id);
       }
       await ctx.db.delete("documentMetadata", document._id);
     }

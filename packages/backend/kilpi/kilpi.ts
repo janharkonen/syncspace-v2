@@ -77,6 +77,7 @@ export const Kilpi = createKilpi({
       },
     },
     document: {
+      /** For members of the document's tenant. Public documents: see findAccessibleDocument. */
       async access(
         subject,
         { documentMetadataId }: { documentMetadataId: Id<"documentMetadata"> },
@@ -100,7 +101,7 @@ export const Kilpi = createKilpi({
             message: "User not linked to tenant",
           });
         }
-        return Grant(subject);
+        return Grant({ ...subject, documentMetadata });
       },
     },
   },

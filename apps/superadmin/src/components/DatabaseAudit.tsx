@@ -8,9 +8,7 @@ import { CircleCheck, CircleX, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-type OneDataRowResult = FunctionReturnType<typeof api.databaseAudit.oneDataRowPerMetadata>;
 type OneMetadataRowResult = FunctionReturnType<typeof api.databaseAudit.oneMetadataRowPerData>;
-type TypeMatchResult = FunctionReturnType<typeof api.databaseAudit.documentTypeMatchesTenant>;
 type UniqueSlugResult = FunctionReturnType<typeof api.databaseAudit.uniqueTenantSlugs>;
 type LinkReferencesResult = FunctionReturnType<
   typeof api.databaseAudit.linksUsersTenantsReferencesExist
@@ -25,9 +23,7 @@ const ISSUE_PREVIEW_LIMIT = 25;
  * again once it's fixed, without reloading.
  */
 export function DatabaseAudit() {
-  const oneDataRow = useQuery(api.databaseAudit.oneDataRowPerMetadata);
   const oneMetadataRow = useQuery(api.databaseAudit.oneMetadataRowPerData);
-  const typeMatch = useQuery(api.databaseAudit.documentTypeMatchesTenant);
   const uniqueSlugs = useQuery(api.databaseAudit.uniqueTenantSlugs);
   const linkReferences = useQuery(api.databaseAudit.linksUsersTenantsReferencesExist);
 
@@ -43,28 +39,14 @@ export function DatabaseAudit() {
         <LiveIndicator />
       </div>
 
-      <Summary results={[oneDataRow, oneMetadataRow, typeMatch, uniqueSlugs, linkReferences]} />
+      <Summary results={[oneMetadataRow, uniqueSlugs, linkReferences]} />
 
       <AuditCheck
-        title="One documentData row per document"
-        rule="Every documentMetadata row has exactly one documentData row pointing to it."
-        result={oneDataRow}
-        unit="documents"
-        renderIssues={(result) => <DataRowCountTable issues={result.issues} />}
-      />
-      <AuditCheck
-        title="One documentMetadata row per documentData row"
-        rule="Every documentData row has exactly one documentMetadata row: its documentMetadataId points to a row that exists."
+        title="List items point to existing documents"
+        rule="Every documentData row's documentMetadataId points to a documentMetadata row that exists."
         result={oneMetadataRow}
-        unit="documentData rows"
-        renderIssues={(result) => <MetadataRowCountTable issues={result.issues} />}
-      />
-      <AuditCheck
-        title="documentType matches the tenant"
-        rule="For every documentMetadata row, the documentType of its documentData row equals the documentType of its tenant. Documents without a documentData row are skipped here; the check above reports them."
-        result={typeMatch}
-        unit="documents with data"
-        renderIssues={(result) => <TypeMismatchTable issues={result.issues} />}
+        unit="list items"
+        renderIssues={(result) => <DanglingItemTable issues={result.issues} />}
       />
       <AuditCheck
         title="Unique tenant slugs"
@@ -128,12 +110,7 @@ function Summary({ results }: { results: ({ pass: "true" | "false" } | undefined
   );
 }
 
-type AnyResult =
-  | OneDataRowResult
-  | OneMetadataRowResult
-  | TypeMatchResult
-  | UniqueSlugResult
-  | LinkReferencesResult;
+type AnyResult = OneMetadataRowResult | UniqueSlugResult | LinkReferencesResult;
 
 function AuditCheck<R extends AnyResult>({
   title,
@@ -303,57 +280,9 @@ function DocumentCell({ name, id }: { name: string; id: string }) {
   );
 }
 
-function TenantCell({ name }: { name: string | null }) {
-  return name ?? <span className="text-destructive">Tenant missing</span>;
-}
+type ItemIssue = Extract<OneMetadataRowResult, { pass: "false" }>["issues"][number];
 
-function TypeChip({ type, wrong }: { type: string; wrong?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "rounded-md px-1.5 py-0.5 font-mono text-xs",
-        wrong ? "bg-destructive/15 text-destructive" : "bg-muted text-foreground",
-      )}
-    >
-      {type}
-    </span>
-  );
-}
-
-type DataRowIssue = Extract<OneDataRowResult, { pass: "false" }>["issues"][number];
-
-function DataRowCountTable({ issues }: { issues: DataRowIssue[] }) {
-  return (
-    <IssueTable
-      issues={issues}
-      columns={[
-        {
-          header: "Document",
-          cell: (issue) => <DocumentCell name={issue.name} id={issue.documentMetadataId} />,
-        },
-        { header: "Tenant", cell: (issue) => <TenantCell name={issue.tenantName} /> },
-        {
-          header: "documentData rows",
-          className: "text-right",
-          cell: (issue) => (
-            <span className="inline-flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                {issue.dataRowCount === 0 ? "missing" : "duplicates"}
-              </span>
-              <span className="min-w-8 rounded-md bg-destructive/15 px-2 py-0.5 text-center font-mono font-semibold text-destructive tabular-nums">
-                {issue.dataRowCount}
-              </span>
-            </span>
-          ),
-        },
-      ]}
-    />
-  );
-}
-
-type MetadataRowIssue = Extract<OneMetadataRowResult, { pass: "false" }>["issues"][number];
-
-function MetadataRowCountTable({ issues }: { issues: MetadataRowIssue[] }) {
+function DanglingItemTable({ issues }: { issues: ItemIssue[] }) {
   return (
     <IssueTable
       issues={issues}
@@ -361,67 +290,14 @@ function MetadataRowCountTable({ issues }: { issues: MetadataRowIssue[] }) {
         {
           header: "documentData row",
           cell: (issue) => (
-            <div className="flex flex-col items-start gap-1">
-              <TypeChip type={issue.documentType} />
-              <span className="font-mono text-xs text-muted-foreground select-all">
-                {issue.documentDataId}
-              </span>
-            </div>
+            <span className="font-mono text-xs select-all">{issue.documentDataId}</span>
           ),
         },
         {
-          header: "documentMetadataId",
+          header: "Missing documentMetadata row",
           cell: (issue) => (
-            <span className="font-mono text-xs select-all">{issue.documentMetadataId}</span>
-          ),
-        },
-        {
-          header: "documentMetadata rows",
-          className: "text-right",
-          cell: (issue) => (
-            <span className="inline-flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                {issue.metadataRowCount === 0 ? "missing" : "duplicates"}
-              </span>
-              <span className="min-w-8 rounded-md bg-destructive/15 px-2 py-0.5 text-center font-mono font-semibold text-destructive tabular-nums">
-                {issue.metadataRowCount}
-              </span>
-            </span>
-          ),
-        },
-      ]}
-    />
-  );
-}
-
-type TypeIssue = Extract<TypeMatchResult, { pass: "false" }>["issues"][number];
-
-function TypeMismatchTable({ issues }: { issues: TypeIssue[] }) {
-  return (
-    <IssueTable
-      issues={issues}
-      columns={[
-        {
-          header: "Document",
-          cell: (issue) => <DocumentCell name={issue.name} id={issue.documentMetadataId} />,
-        },
-        { header: "Tenant", cell: (issue) => <TenantCell name={issue.tenantName} /> },
-        {
-          header: "Tenant type",
-          cell: (issue) =>
-            issue.tenantDocumentType ? (
-              <TypeChip type={issue.tenantDocumentType} />
-            ) : (
-              <span className="text-muted-foreground">—</span>
-            ),
-        },
-        {
-          header: "documentData type",
-          cell: (issue) => (
-            <span className="flex flex-wrap gap-1">
-              {issue.dataDocumentTypes.map((type, index) => (
-                <TypeChip key={index} type={type} wrong={type !== issue.tenantDocumentType} />
-              ))}
+            <span className="font-mono text-xs text-destructive select-all">
+              {issue.documentMetadataId}
             </span>
           ),
         },

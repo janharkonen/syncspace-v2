@@ -1,8 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { Kilpi } from "../kilpi/kilpi";
-import type { Doc } from "./_generated/dataModel";
-import { insertDefaultDocumentData } from "./document";
+import schema from "./schema";
 
 export const list = query({
   args: {
@@ -43,45 +42,13 @@ export const create = mutation({
     if (!decision.granted) {
       throw new Error("documents.ts: " + (decision.message ?? "Access denied"));
     }
-    const documentMetadataId = await ctx.db.insert("documentMetadata", {
+    return await ctx.db.insert("documentMetadata", {
       tenantId: decision.subject.tenantId,
       name,
       created_by: decision.subject._id,
+      public: false,
+      checked: "boolean",
     });
-    await insertDefaultDocumentData(ctx, documentMetadataId, decision.subject.tenantId);
-    return documentMetadataId;
-  },
-});
-
-export const get = query({
-  args: {
-    documentMetadataId: v.id("documentMetadata"),
-  },
-  handler: async (ctx, args) => {
-    // prettier-ignore
-    const decision = await Kilpi.document.access({ documentMetadataId: args.documentMetadataId }).authorize({ ctx });
-    if (!decision.granted) {
-      throw new Error("documents.ts: " + (decision.message ?? "Access denied"));
-    }
-    const documentMetadataRaw = await ctx.db.get("documentMetadata", args.documentMetadataId);
-    if (!documentMetadataRaw) {
-      throw new Error("documents.ts: Document not found");
-    }
-    const documentMetadata = documentMetadataRaw as Omit<
-      Doc<"documentMetadata">,
-      "_creationTime" | "offer_id_pg" | "tenantId" | "_id"
-    >;
-    const documentData = await ctx.db
-      .query("documentData")
-      .withIndex("by_documentMetadataId", (q) =>
-        q.eq("documentMetadataId", args.documentMetadataId),
-      )
-      .unique();
-    if (!documentData) {
-      throw new Error("documents.ts: Document data not found");
-    }
-    const totalNumberOfItems = documentData.row.listItems.length;
-    return { ...documentMetadata, totalNumberOfItems };
   },
 });
 
@@ -114,14 +81,14 @@ export const remove = mutation({
     if (!decision.granted) {
       throw new Error("documents.ts: " + (decision.message ?? "Access denied"));
     }
-    const documentData = await ctx.db
+    const items = await ctx.db
       .query("documentData")
       .withIndex("by_documentMetadataId", (q) =>
         q.eq("documentMetadataId", args.documentMetadataId),
       )
       .collect();
-    for (const row of documentData) {
-      await ctx.db.delete("documentData", row._id);
+    for (const item of items) {
+      await ctx.db.delete("documentData", item._id);
     }
     await ctx.db.delete("documentMetadata", args.documentMetadataId);
   },
@@ -138,27 +105,44 @@ export const duplicate = mutation({
     if (!decision.granted) {
       throw new Error("documents.ts: " + (decision.message ?? "Access denied"));
     }
-    const source = await ctx.db.get("documentMetadata", args.documentMetadataId);
-    if (!source) {
-      throw new Error("documents.ts: Document not found");
-    }
-    const sourceData = await ctx.db
-      .query("documentData")
-      .withIndex("by_documentMetadataId", (q) =>
-        q.eq("documentMetadataId", args.documentMetadataId),
-      )
-      .unique();
-    if (!sourceData) {
-      throw new Error("documents.ts: Document data not found");
-    }
-    // The copy is a new document, so it does not inherit the migrated Postgres offer id.
-    const newDocumentMetadataId = await ctx.db.insert("documentMetadata", {
-      tenantId: source.tenantId,
-      name: `${source.name} (kopio)`,
+    const { documentMetadata } = decision.subject;
+    const documentMetadataId = await ctx.db.insert("documentMetadata", {
+      tenantId: documentMetadata.tenantId,
+      name: `${documentMetadata.name} (kopio)`,
       created_by: decision.subject._id,
+      // The copy isn't shared, even if the original is
+      public: false,
+      checked: documentMetadata.checked,
     });
-    const { _id, _creationTime, offer_id_pg: _offerIdPg, ...data } = sourceData;
-    await ctx.db.insert("documentData", { ...data, documentMetadataId: newDocumentMetadataId });
-    return newDocumentMetadataId;
+    const items = await ctx.db
+      .query("documentData")
+      .withIndex("by_documentMetadataId", (q) => q.eq("documentMetadataId", documentMetadata._id))
+      .collect();
+    for (const { checked, text, order } of items) {
+      await ctx.db.insert("documentData", { documentMetadataId, checked, text, order });
+    }
+    return documentMetadataId;
+  },
+});
+
+/** Changes who can open the document and what its checkboxes go through when clicked. */
+export const updateSettings = mutation({
+  args: {
+    documentMetadataId: v.id("documentMetadata"),
+    public: v.optional(v.boolean()),
+    checked: v.optional(schema.tables.documentMetadata.validator.fields.checked),
+  },
+  returns: v.null(),
+  handler: async (ctx, { documentMetadataId, ...patch }) => {
+    const decision = await Kilpi.document.access({ documentMetadataId }).authorize({ ctx });
+    if (!decision.granted) {
+      throw new Error("documents.ts: " + (decision.message ?? "Access denied"));
+    }
+    if (Array.isArray(patch.checked)) {
+      const names = new Set(patch.checked.map((name) => name.trim()).filter(Boolean));
+      patch.checked = names.size > 0 ? [...names] : "boolean";
+    }
+    await ctx.db.patch("documentMetadata", documentMetadataId, patch);
+    return null;
   },
 });
