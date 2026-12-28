@@ -2,7 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@syncspace/ui/components/button";
 import { Checkbox } from "@syncspace/ui/components/checkbox";
-import { Input } from "@syncspace/ui/components/input";
+import { Textarea } from "@syncspace/ui/components/textarea";
 import { cn } from "@syncspace/ui/lib/utils";
 import { Check, GripVertical, Trash2 } from "lucide-react";
 
@@ -57,7 +57,9 @@ export function ListRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("group flex items-center gap-3", isDragging && "relative z-10 opacity-80")}
+      // items-start keeps the drag handle, checkbox and delete button lined up with the first
+      // line when the text wraps and the field grows taller
+      className={cn("group flex items-start gap-3", isDragging && "relative z-10 opacity-80")}
     >
       <button
         ref={setActivatorNodeRef}
@@ -78,7 +80,7 @@ export function ListRow({
         title={checkedName ?? undefined}
         aria-label={(text || `Item ${position}`) + (checkedName ? `, ${checkedName}` : "")}
         className={cn(
-          "size-9 cursor-pointer rounded-lg bg-input-background after:inset-0 data-checked:bg-red-100 data-checked:text-red-950 dark:bg-input-background dark:data-checked:bg-red-300 [&_svg]:stroke-3",
+          "size-9 shrink-0 cursor-pointer rounded-lg bg-input-background after:inset-0 data-checked:bg-red-100 data-checked:text-red-950 dark:bg-input-background dark:data-checked:bg-red-300 [&_svg]:stroke-3",
           checkedName ? "[&_svg]:size-3.5" : "[&_svg]:size-6",
         )}
         onCheckedChange={() => onCheckedChange(nextChecked)}
@@ -90,20 +92,22 @@ export function ListRow({
           </span>
         ) : undefined}
       </Checkbox>
-      <Input
-        type="text"
+      <Textarea
         value={text}
         placeholder="List item..."
         aria-label={`Item ${position}`}
         // A row is only mounted unsaved right after it was added here
         autoFocus={!isSaved}
+        rows={1}
         className={cn(
-          "h-9 flex-1 px-3 text-base transition-[color,opacity,border-color] md:text-sm",
+          // min-h-9 matches the old single-line input; field-sizing-content grows with wraps
+          "min-h-9 flex-1 px-3 py-1.5 text-base transition-[color,opacity,border-color] md:text-sm",
           checked !== false &&
             "text-muted-foreground line-through decoration-muted-foreground/70 opacity-65 focus-visible:opacity-100",
         )}
         onChange={(event) => onTextChange(event.target.value)}
         onKeyDown={(event) => {
+          // Enter still adds the next item; wrapping is soft-wrap, not a literal newline
           if (event.key === "Enter") {
             event.preventDefault();
             onEnter();
