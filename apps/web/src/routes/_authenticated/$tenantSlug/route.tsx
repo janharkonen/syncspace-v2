@@ -1,4 +1,4 @@
-import { Navigate, Outlet, createFileRoute } from "@tanstack/react-router";
+import { Navigate, Outlet, createFileRoute, useParams } from "@tanstack/react-router";
 import { cn } from "@syncspace/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { useEffect, useState } from "react";
@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Loader from "@syncspace/ui/larger_shared_components/loader";
 import { api } from "@convex/_generated/api";
 
+import { DocumentPage } from "./$documentMetadataId/-DocumentPage";
 import { Sidebar, SidebarBackdrop, SidebarOpenButton, isMobileSidebarViewport } from "./-sidebar";
 
 export const Route = createFileRoute("/_authenticated/$tenantSlug")({
@@ -29,16 +30,29 @@ function TenantLayout() {
   }, [sidebarOpen]);
 
   const { tenantSlug } = Route.useParams();
+  const { documentMetadataId } = useParams({ strict: false });
   const myTenants = useQuery(api.tenants.myTenants);
   const currentTenant = myTenants?.find((tenant) => tenant.slug === tenantSlug);
 
-  // Tenants the user isn't linked to go to the user's first tenant.
+  // Tenants the user isn't linked to go to the user's first tenant, except their public
+  // documents, which show only the list like they do for people who aren't signed in.
   if (myTenants !== undefined && currentTenant === undefined) {
     const firstTenant = myTenants[0];
-    return firstTenant === undefined ? (
-      <Navigate to="/" replace />
+    const redirect =
+      firstTenant === undefined ? (
+        <Navigate to="/" replace />
+      ) : (
+        <Navigate to="/$tenantSlug" params={{ tenantSlug: firstTenant.slug }} replace />
+      );
+    return documentMetadataId ? (
+      <DocumentPage
+        key={documentMetadataId}
+        documentMetadataId={documentMetadataId}
+        isVisitor
+        notFound={redirect}
+      />
     ) : (
-      <Navigate to="/$tenantSlug" params={{ tenantSlug: firstTenant.slug }} replace />
+      redirect
     );
   }
 

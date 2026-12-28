@@ -52,7 +52,7 @@ export function ListRow({
         onCheckedChange={() => onCheckedChange(nextChecked)}
       >
         {checkedName ? (
-          <span className="flex items-center gap-px text-sm font-bold">
+          <span className="flex items-center gap-px text-sm font-bold select-none">
             <Check aria-hidden />
             {[...checkedName][0]?.toUpperCase()}
           </span>

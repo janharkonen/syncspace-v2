@@ -10,6 +10,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Header } from "./-Header";
 import { ListRow } from "./-ListRow";
+import { SettingsDialog } from "./-SettingsDialog";
 
 const SAVE_DEBOUNCE_MS = 450;
 
@@ -18,12 +19,18 @@ type DocumentData = Exclude<FunctionReturnType<typeof api.document.get>, "DOCUME
 /** An item added on this page. Its `itemId` is null until the server has saved it. */
 type NewItem = { key: string; order: number; itemId: Id<"documentData"> | null };
 
+/**
+ * A document's list. Visitors, who aren't members of its tenant, see it only when it's public,
+ * and without the settings.
+ */
 export function DocumentPage({
   documentMetadataId,
+  isVisitor = false,
   notFound,
 }: {
   /** Any string, since it comes from the URL. */
   documentMetadataId: string;
+  isVisitor?: boolean;
   /** Shown when the document doesn't exist or the viewer has no access to it. */
   notFound: ReactNode;
 }) {
@@ -38,6 +45,7 @@ export function DocumentPage({
     <DocumentContent
       documentMetadataId={documentMetadataId as Id<"documentMetadata">}
       document={document}
+      isVisitor={isVisitor}
     />
   );
 }
@@ -63,9 +71,11 @@ function showSaveError(error: unknown) {
 function DocumentContent({
   documentMetadataId,
   document,
+  isVisitor,
 }: {
   documentMetadataId: Id<"documentMetadata">;
   document: DocumentData;
+  isVisitor: boolean;
 }) {
   const [newItems, setNewItems] = useState<NewItem[]>([]);
   // Texts edited here but not saved yet, by row key
@@ -151,6 +161,17 @@ function DocumentContent({
             ? "has_local_changes"
             : "is_synced"
         }
+        actions={
+          isVisitor ? null : (
+            <SettingsDialog
+              documentMetadataId={documentMetadataId}
+              isPublic={document.public}
+              checkedOptions={document.checked}
+            />
+          )
+        }
+        // On mobile the sidebar's open button floats over the header's left edge
+        className={isVisitor ? undefined : "pl-16 sm:pl-4"}
       />
       <div className="m-4">
         <div className="glass w-full rounded-xl p-4 text-card-foreground ring-1 ring-foreground/10 sm:p-6 dark:ring-white/10">
