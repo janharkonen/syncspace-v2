@@ -11,10 +11,6 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  worker: {
-    // The Typst worker loads its WebAssembly modules with dynamic imports, which need ES workers
-    format: "es",
-  },
   plugins: [
     varlockVitePlugin({ ssrInjectMode: "auto-load" }),
     tailwindcss(),

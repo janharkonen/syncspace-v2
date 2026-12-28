@@ -19,7 +19,7 @@ function OfferHeaderTextSkeleton() {
   );
 }
 
-export function Header({ status, actions }: { status: SaveStatus; actions?: React.ReactNode }) {
+export function Header({ status }: { status: SaveStatus }) {
   const { documentMetadataId } = route.useParams();
   const headerData = useQuery(api.documentMetadata.get, { documentMetadataId });
 
@@ -38,10 +38,7 @@ export function Header({ status, actions }: { status: SaveStatus; actions?: Reac
         ) : (
           <OfferHeaderTextSkeleton />
         )}
-        <div className="flex shrink-0 items-center gap-2">
-          <StatusChip status={status} />
-          {actions}
-        </div>
+        <StatusChip status={status} />
       </div>
     </div>
   );

@@ -1,19 +1,10 @@
 import { Navigate, createFileRoute } from "@tanstack/react-router";
-import { cn } from "@syncspace/ui/lib/utils";
 import { Loader } from "lucide-react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { useState, useEffect } from "react";
 import { Header } from "./-Header";
-import {
-  PdfPreviewBackdrop,
-  PdfPreviewLayer,
-  PdfPreviewOpenButton,
-  PdfPreviewPanel,
-  usePdfPreviewOpen,
-} from "./-pdf-preview/PdfPreview";
-import { getPdfDocuments } from "./-pdf-preview/templates";
 import { ListWithCheckboxesDocument } from "./_list-with-checkboxes/-ListWithCheckboxesDocument";
 import type { DocumentData, RowPatch } from "./-types";
 
@@ -76,7 +67,6 @@ function RouteComponent() {
   const documentDataServer = documentNotFound ? undefined : documentDataResult;
   const updateDocumentData = useMutation(api.document.update);
   const [documentDataDelta, setDocumentDataDelta] = useState<DocumentDataDelta>({});
-  const [previewOpen, setPreviewOpen] = usePdfPreviewOpen();
   const hasLocalChanges =
     documentDataServer !== undefined &&
     hasUnsavedFields<DocumentData["row"]>(documentDataDelta, documentDataServer.row);
@@ -110,48 +100,11 @@ function RouteComponent() {
   }
 
   const documentData = applyDelta(documentDataServer, documentDataDelta);
-  // Built from the local edits, so the preview follows every keystroke without waiting for saves
-  const pdfDocuments = getPdfDocuments(documentData);
 
   return (
-    <div className="relative flex h-full overflow-hidden">
-      <div
-        className={cn(
-          "h-full min-w-0 flex-1 overflow-y-auto transition-[margin] duration-200 ease-in-out motion-reduce:transition-none",
-          // Leave room for the floating preview button, like the sidebar's on the left
-          pdfDocuments !== null && !previewOpen && "sm:mr-14",
-        )}
-      >
-        <div className="max-w-5xl mx-auto">
-          <Header
-            status={hasLocalChanges ? "has_local_changes" : "is_synced"}
-            actions={
-              pdfDocuments !== null ? (
-                // On mobile the preview button sits in the header instead of floating
-                <PdfPreviewOpenButton
-                  open={previewOpen}
-                  setOpen={setPreviewOpen}
-                  className="sm:hidden"
-                />
-              ) : null
-            }
-          />
-          <ListWithCheckboxesDocument documentData={documentData} patchRow={patchDocumentData} />
-        </div>
-      </div>
-      {pdfDocuments !== null ? (
-        <>
-          <PdfPreviewOpenButton
-            open={previewOpen}
-            setOpen={setPreviewOpen}
-            className="absolute top-3 right-3 z-30 max-sm:hidden"
-          />
-          <PdfPreviewLayer>
-            <PdfPreviewBackdrop open={previewOpen} setOpen={setPreviewOpen} />
-            <PdfPreviewPanel open={previewOpen} setOpen={setPreviewOpen} documents={pdfDocuments} />
-          </PdfPreviewLayer>
-        </>
-      ) : null}
+    <div className="mx-auto max-w-5xl">
+      <Header status={hasLocalChanges ? "has_local_changes" : "is_synced"} />
+      <ListWithCheckboxesDocument documentData={documentData} patchRow={patchDocumentData} />
     </div>
   );
 }
