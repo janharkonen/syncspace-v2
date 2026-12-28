@@ -1,3 +1,18 @@
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { Button } from "@syncspace/ui/components/button";
@@ -93,6 +108,22 @@ function DocumentContent({
       patchItems(store, documentMetadataId, (items) => items.filter((item) => item._id !== itemId)),
   );
 
+  const moveItem = useMutation(api.document.moveItem).withOptimisticUpdate(
+    (store, { itemId, previousItemId }) =>
+      patchItems(store, documentMetadataId, (items) => {
+        const from = items.findIndex((item) => item._id === itemId);
+        if (from === -1) return items;
+        const previousIndex = items.findIndex((item) => item._id === previousItemId);
+        // Moving down shifts the items above the new place up by one
+        const to = previousIndex < from ? previousIndex + 1 : previousIndex;
+        return arrayMove(items, from, to).map((item, index) => ({ ...item, order: index + 1 }));
+      }),
+  );
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
   useEffect(() => {
     if (Object.keys(textEdits).length === 0) return;
     // Debounce saves so we only write once the user pauses editing
@@ -151,6 +182,18 @@ function DocumentContent({
     );
   }
 
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    const from = rows.findIndex((row) => row.key === active.id);
+    const to = rows.findIndex((row) => row.key === over?.id);
+    const itemId = rows[from]?.itemId;
+    if (!itemId || to === -1 || from === to) return;
+    // Rows still being added have no id yet, so go below the closest saved one
+    const previousRow = arrayMove(rows, from, to)
+      .slice(0, to)
+      .findLast((row) => row.itemId !== null);
+    moveItem({ itemId, previousItemId: previousRow?.itemId ?? null }).catch(showSaveError);
+  }
+
   return (
     <div className="mx-auto max-w-5xl">
       <Header
@@ -197,28 +240,44 @@ function DocumentContent({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
-                {rows.map(({ key, itemId, checked, text }, index) => (
-                  <ListRow
-                    key={key}
-                    position={index + 1}
-                    text={text}
-                    checked={checked}
-                    checkedOptions={document.checked}
-                    isSaved={itemId !== null}
-                    onTextChange={(value) => setTextEdits((edits) => ({ ...edits, [key]: value }))}
-                    onCheckedChange={(value) => {
-                      if (itemId) saveChecked({ itemId, checked: value }).catch(showSaveError);
-                    }}
-                    onEnter={() => addItemAt(index + 1)}
-                    onRemove={() => {
-                      if (!itemId) return;
-                      setTextEdits(({ [key]: _removed, ...rest }) => rest);
-                      removeItem({ itemId }).catch(showSaveError);
-                    }}
-                  />
-                ))}
-              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                // Rows only move up and down
+                modifiers={[({ transform }) => ({ ...transform, x: 0 })]}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={rows.map((row) => row.key)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="flex flex-col gap-2">
+                    {rows.map(({ key, itemId, checked, text }, index) => (
+                      <ListRow
+                        key={key}
+                        sortableId={key}
+                        position={index + 1}
+                        text={text}
+                        checked={checked}
+                        checkedOptions={document.checked}
+                        isSaved={itemId !== null}
+                        onTextChange={(value) =>
+                          setTextEdits((edits) => ({ ...edits, [key]: value }))
+                        }
+                        onCheckedChange={(value) => {
+                          if (itemId) saveChecked({ itemId, checked: value }).catch(showSaveError);
+                        }}
+                        onEnter={() => addItemAt(index + 1)}
+                        onRemove={() => {
+                          if (!itemId) return;
+                          setTextEdits(({ [key]: _removed, ...rest }) => rest);
+                          removeItem({ itemId }).catch(showSaveError);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
 
               <div className="mt-3">
                 <Button

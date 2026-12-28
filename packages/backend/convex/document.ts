@@ -128,6 +128,57 @@ export const updateItem = mutation({
   },
 });
 
+/** Moves an item right below `previousItemId`, or to the top of the list when it's null. */
+export const moveItem = mutation({
+  args: {
+    itemId: v.id("documentData"),
+    previousItemId: v.union(v.id("documentData"), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { itemId, previousItemId }) => {
+    const movedItem = await ctx.db.get("documentData", itemId);
+    if (!movedItem) {
+      // Someone else deleted the item while it was being moved
+      return null;
+    }
+    const { documentMetadataId } = movedItem;
+    if (!(await findAccessibleDocument(ctx, documentMetadataId))) {
+      throw new Error("document.ts: Document not found");
+    }
+    const items = (
+      await ctx.db
+        .query("documentData")
+        .withIndex("by_documentMetadataId", (q) => q.eq("documentMetadataId", documentMetadataId))
+        .collect()
+    )
+      .filter((item) => item._id !== itemId)
+      .sort((a, b) => a.order - b.order);
+    const previousIndex = items.findIndex((item) => item._id === previousItemId);
+    if (previousItemId !== null && previousIndex === -1) {
+      // The item above the new place was deleted meanwhile, so keep the old place
+      return null;
+    }
+    const previousOrder = items[previousIndex]?.order ?? -Infinity;
+    const nextOrder = items[previousIndex + 1]?.order ?? Infinity;
+    const order =
+      nextOrder === Infinity
+        ? previousOrder + 1
+        : previousOrder === -Infinity
+          ? nextOrder - 1
+          : (previousOrder + nextOrder) / 2;
+    if (order > previousOrder && order < nextOrder) {
+      await ctx.db.patch("documentData", itemId, { order });
+      return null;
+    }
+    // No number fits in between, or the item is alone in the list: renumber everything
+    items.splice(previousIndex + 1, 0, movedItem);
+    for (const [index, item] of items.entries()) {
+      await ctx.db.patch("documentData", item._id, { order: index + 1 });
+    }
+    return null;
+  },
+});
+
 export const removeItem = mutation({
   args: { itemId: v.id("documentData") },
   returns: v.null(),

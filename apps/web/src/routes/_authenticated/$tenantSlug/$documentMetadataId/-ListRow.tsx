@@ -1,10 +1,13 @@
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@syncspace/ui/components/button";
 import { Checkbox } from "@syncspace/ui/components/checkbox";
 import { Input } from "@syncspace/ui/components/input";
 import { cn } from "@syncspace/ui/lib/utils";
-import { Check, Trash2 } from "lucide-react";
+import { Check, GripVertical, Trash2 } from "lucide-react";
 
 export function ListRow({
+  sortableId,
   position,
   text,
   checked,
@@ -15,6 +18,8 @@ export function ListRow({
   onEnter,
   onRemove,
 }: {
+  /** This row's id in the surrounding SortableContext. */
+  sortableId: string;
   /** 1 for the first row. */
   position: number;
   text: string;
@@ -38,8 +43,35 @@ export function ListRow({
   // Items keep their name if the document is switched to plain checkboxes, but don't show it
   const checkedName = checkedOptions !== "boolean" && typeof checked === "string" ? checked : null;
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: sortableId, disabled: !isSaved });
+
   return (
-    <div className="group flex items-center gap-3">
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("group flex items-center gap-3", isDragging && "relative z-10 opacity-80")}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        {...attributes}
+        {...listeners}
+        disabled={!isSaved}
+        aria-label={`Move item ${position}`}
+        // touch-none lets a finger drag the row instead of scrolling the page. The ::after makes
+        // the touch area bigger than the dots.
+        className="relative -mr-2 -ml-2 flex h-9 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/60 transition-colors outline-none select-none [-webkit-touch-callout:none] group-hover:text-muted-foreground after:absolute after:-inset-y-1 after:-right-1 after:-left-3 focus-visible:text-foreground focus-visible:ring-1 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-default"
+      >
+        <GripVertical aria-hidden className="size-4 shrink-0" />
+      </button>
       <Checkbox
         checked={checked !== false}
         disabled={!isSaved}
