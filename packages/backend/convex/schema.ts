@@ -1,11 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import {
-  documentTypes,
-  listWithCheckboxesDataRow,
-  documentTypeLiteral,
-  documentTypeUnion,
-} from "./constants";
+import { documentTypes } from "./constants";
 
 export default defineSchema({
   users: defineTable(
@@ -43,19 +38,14 @@ export default defineSchema({
   documentMetadata: defineTable({
     tenantId: v.id("tenants"),
     name: v.string(),
-    offer_id_pg: v.optional(v.number()), // FROM PG
     created_by: v.optional(v.id("users")),
-  })
-    .index("by_offer_id_pg", ["offer_id_pg"])
-    .index("by_tenantId", ["tenantId"]),
-  documentData: defineTable(
-    documentTypeUnion([
-      v.object({
-        documentType: documentTypeLiteral("LIST_WITH_CHECKBOXES"),
-        documentMetadataId: v.id("documentMetadata"),
-        offer_id_pg: v.optional(v.number()), // FROM PG
-        row: listWithCheckboxesDataRow,
-      }),
-    ]),
-  ).index("by_documentMetadataId", ["documentMetadataId"]),
+    public: v.boolean(),
+    checked: v.union(v.literal("boolean"), v.array(v.string())),
+  }).index("by_tenantId", ["tenantId"]),
+  documentData: defineTable({
+    documentMetadataId: v.id("documentMetadata"),
+    checked: v.union(v.boolean(), v.string()),
+    text: v.string(),
+    order: v.number(),
+  }).index("by_documentMetadataId", ["documentMetadataId"]),
 });
