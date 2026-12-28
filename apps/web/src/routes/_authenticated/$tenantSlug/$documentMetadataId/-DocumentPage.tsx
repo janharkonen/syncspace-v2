@@ -21,7 +21,7 @@ import type { OptimisticLocalStore } from "convex/browser";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Plus } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Header } from "./-Header";
 import { ListRow } from "./-ListRow";
@@ -176,6 +176,42 @@ function DocumentContent({
       ]
     : rows;
 
+  const listRef = useRef<HTMLDivElement>(null);
+  // Each row's place and checkbox after the previous render, by row key
+  const previousRows = useRef(new Map<string, { top: number; isChecked: boolean }>());
+  useLayoutEffect(() => {
+    const previous = previousRows.current;
+    const elements = [...(listRef.current?.children ?? [])] as HTMLElement[];
+    const current = new Map(
+      shownRows.map((row, index) => [
+        row.key,
+        // offsetTop ignores transforms, so drags and running animations don't affect it
+        { top: elements[index]?.offsetTop ?? 0, isChecked: row.checked !== false },
+      ]),
+    );
+    previousRows.current = current;
+    // With unchecked rows first, checking or unchecking a row slides it and the rows it passes to
+    // their new places. Other moves aren't animated here: dnd-kit already animates drags.
+    if (
+      !uncheckedFirst ||
+      ![...current].some(
+        ([key, { isChecked }]) => previous.has(key) && previous.get(key)?.isChecked !== isChecked,
+      ) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    [...current].forEach(([key, { top }], index) => {
+      const distance = (previous.get(key)?.top ?? top) - top;
+      if (distance === 0) return;
+      elements[index]?.animate(
+        { transform: [`translateY(${distance}px)`, "translateY(0)"] },
+        // "add" keeps the movement smooth when another row is checked before this one has settled
+        { duration: 400, easing: "cubic-bezier(0.3, 0, 0.1, 1)", composite: "add" },
+      );
+    });
+  });
+
   /** `index` is a place in `rows`, not in `shownRows`. */
   function addItemAt(index: number) {
     const previousOrder = rows[index - 1]?.order;
@@ -293,7 +329,7 @@ function DocumentContent({
                   items={shownRows.map((row) => row.key)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="flex flex-col gap-2">
+                  <div ref={listRef} className="flex flex-col gap-2">
                     {shownRows.map(({ key, itemId, checked, text }, index) => (
                       <ListRow
                         key={key}
