@@ -24,7 +24,14 @@ type SettingsProps = {
   checkedOptions: "boolean" | string[];
 };
 
-export function SettingsDialog(props: SettingsProps) {
+export function SettingsDialog({
+  uncheckedFirst,
+  onUncheckedFirstChange,
+  ...props
+}: SettingsProps & {
+  uncheckedFirst: boolean;
+  onUncheckedFirstChange: (value: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -36,9 +43,23 @@ export function SettingsDialog(props: SettingsProps) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Page settings</DialogTitle>
-          <DialogDescription>Sharing and checkboxes of this page.</DialogDescription>
+          <DialogDescription>Sharing, row order and checkboxes of this page.</DialogDescription>
         </DialogHeader>
         <PublicSetting {...props} />
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
+          <div>
+            <Label htmlFor="document-unchecked-first">Unchecked first</Label>
+            <p id="document-unchecked-first-description" className="mt-1 text-muted-foreground">
+              Shows unchecked rows at the top of the list. Only applies to you in this browser.
+            </p>
+          </div>
+          <Switch
+            id="document-unchecked-first"
+            aria-describedby="document-unchecked-first-description"
+            checked={uncheckedFirst}
+            onCheckedChange={onUncheckedFirstChange}
+          />
+        </div>
         <CheckboxNamesForm {...props} onSaved={() => setOpen(false)} />
       </DialogContent>
     </Dialog>

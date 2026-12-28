@@ -28,6 +28,8 @@ import { ListRow } from "./-ListRow";
 import { SettingsDialog } from "./-SettingsDialog";
 
 const SAVE_DEBOUNCE_MS = 450;
+/** The localStorage value, under the document's id, when its unchecked rows are shown first. */
+const REARRANGE_UNCHECKED = "rearrange unchecked";
 
 type DocumentData = Exclude<FunctionReturnType<typeof api.document.get>, "DOCUMENT_NOT_FOUND">;
 
@@ -95,6 +97,10 @@ function DocumentContent({
   const [newItems, setNewItems] = useState<NewItem[]>([]);
   // Texts edited here but not saved yet, by row key
   const [textEdits, setTextEdits] = useState<Record<string, string>>({});
+  // Kept in this browser only. Visitors have no settings to turn it off with, so it's off for them.
+  const [uncheckedFirst, setUncheckedFirst] = useState(
+    () => !isVisitor && localStorage.getItem(documentMetadataId) === REARRANGE_UNCHECKED,
+  );
   const addItem = useMutation(api.document.addItem);
   const saveText = useMutation(api.document.updateItem);
   const saveChecked = useMutation(api.document.updateItem).withOptimisticUpdate(
@@ -162,7 +168,15 @@ function DocumentContent({
     .map((row) => ({ ...row, text: textEdits[row.key] ?? row.text }))
     .sort((a, b) => a.order - b.order);
   const doneCount = rows.filter((row) => row.checked !== false).length;
+  // Only changes how the rows are shown here: their saved order stays the same for everyone
+  const shownRows = uncheckedFirst
+    ? [
+        ...rows.filter((row) => row.checked === false),
+        ...rows.filter((row) => row.checked !== false),
+      ]
+    : rows;
 
+  /** `index` is a place in `rows`, not in `shownRows`. */
   function addItemAt(index: number) {
     const previousOrder = rows[index - 1]?.order;
     const nextOrder = rows[index]?.order;
@@ -189,15 +203,21 @@ function DocumentContent({
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    const from = rows.findIndex((row) => row.key === active.id);
-    const to = rows.findIndex((row) => row.key === over?.id);
-    const itemId = rows[from]?.itemId;
-    if (!itemId || to === -1 || from === to) return;
-    // Rows still being added have no id yet, so go below the closest saved one
-    const previousRow = arrayMove(rows, from, to)
-      .slice(0, to)
-      .findLast((row) => row.itemId !== null);
-    moveItem({ itemId, previousItemId: previousRow?.itemId ?? null }).catch(showSaveError);
+    const from = shownRows.findIndex((row) => row.key === active.id);
+    const to = shownRows.findIndex((row) => row.key === over?.id);
+    const movedRow = shownRows[from];
+    if (!movedRow?.itemId || to === -1 || from === to) return;
+    // Rows still being added have no id yet, so go below the closest saved one. With unchecked
+    // rows first, checked and unchecked rows are only ordered among themselves.
+    const canGoBelow = (row: (typeof rows)[number]) =>
+      row.itemId !== null &&
+      (!uncheckedFirst || (row.checked === false) === (movedRow.checked === false));
+    const previousRow = arrayMove(shownRows, from, to).slice(0, to).findLast(canGoBelow);
+    // Dragged past the end of its own group, so it's still in the same place
+    if (previousRow === shownRows.slice(0, from).findLast(canGoBelow)) return;
+    moveItem({ itemId: movedRow.itemId, previousItemId: previousRow?.itemId ?? null }).catch(
+      showSaveError,
+    );
   }
 
   return (
@@ -216,6 +236,15 @@ function DocumentContent({
               documentMetadataId={documentMetadataId}
               isPublic={document.public}
               checkedOptions={document.checked}
+              uncheckedFirst={uncheckedFirst}
+              onUncheckedFirstChange={(value) => {
+                setUncheckedFirst(value);
+                if (value) {
+                  localStorage.setItem(documentMetadataId, REARRANGE_UNCHECKED);
+                } else {
+                  localStorage.removeItem(documentMetadataId);
+                }
+              }}
             />
           )
         }
@@ -261,11 +290,11 @@ function DocumentContent({
                 onDragEnd={handleDragEnd}
               >
                 <SortableContext
-                  items={rows.map((row) => row.key)}
+                  items={shownRows.map((row) => row.key)}
                   strategy={verticalListSortingStrategy}
                 >
                   <div className="flex flex-col gap-2">
-                    {rows.map(({ key, itemId, checked, text }, index) => (
+                    {shownRows.map(({ key, itemId, checked, text }, index) => (
                       <ListRow
                         key={key}
                         sortableId={key}
@@ -280,7 +309,7 @@ function DocumentContent({
                         onCheckedChange={(value) => {
                           if (itemId) saveChecked({ itemId, checked: value }).catch(showSaveError);
                         }}
-                        onEnter={() => addItemAt(index + 1)}
+                        onEnter={() => addItemAt(rows.findIndex((row) => row.key === key) + 1)}
                         onRemove={() => {
                           if (!itemId) return;
                           setTextEdits(({ [key]: _removed, ...rest }) => rest);
